@@ -1,9 +1,32 @@
-namespace Core;
-
-public interface INetMessage { }
-
-public interface INetMessageComm<out T> where T: unmanaged, INetMessage
+namespace Core.CodeGen
 {
-    ArraySegment<byte> ToBytes();
-    T Receive(ArraySegment<byte> data);
+    [AttributeUsage(AttributeTargets.Method)]
+    public class ServerTransportHookAttribute : Attribute { }
+    [AttributeUsage(AttributeTargets.Method)]
+    public class ClientTransportHookAttribute : Attribute { }
+
+    [AttributeUsage(AttributeTargets.Struct)]
+    public class NetCodeAttribute : Attribute
+    {
+        public ushort Id;
+        public NetCodeAttribute(ushort id) => Id = id;
+    }
+}
+
+namespace Core
+{
+    public interface INetMessage { }
+
+    public interface INetMessageComm<out T> where T: unmanaged, INetMessage
+    {
+        ArraySegment<byte> ToBytes();
+        T Receive(ArraySegment<byte> data);
+    }
+
+    [AttributeUsage(AttributeTargets.Assembly)]
+    public class NetIndexedAttribute : Attribute
+    {
+        public byte Id;
+        public NetIndexedAttribute(byte id) => Id = id;
+    }
 }

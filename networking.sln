@@ -6,6 +6,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "kcp2k", "kcp2k\kcp2k.csproj
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CoreGenerator", "CoreGenerator\CoreGenerator.csproj", "{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Core.Test", "Core.Test\Core.Test.csproj", "{A8EAFE2A-9459-471B-BFC5-36F1B0833E57}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A8EAFE2A-9459-471B-BFC5-36F1B0833E57}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A8EAFE2A-9459-471B-BFC5-36F1B0833E57}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A8EAFE2A-9459-471B-BFC5-36F1B0833E57}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A8EAFE2A-9459-471B-BFC5-36F1B0833E57}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

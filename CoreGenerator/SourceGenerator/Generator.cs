@@ -1,12 +1,12 @@
 using System.Collections;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 
 namespace CoreGenerator.SourceGenerator
 {
-
     [Generator]
     public class NetSourceGenerator : ISourceGenerator
     {
@@ -28,55 +28,64 @@ namespace CoreGenerator.SourceGenerator
             return r;
         }
 
-        public void Execute(GeneratorExecutionContext context)
+        byte GetMessageIdBase(IAssemblySymbol asm) => byte.Parse(asm.GetAttributes()
+            .First(x => x.AttributeClass.Name.Contains("NetIndexed")).ConstructorArguments[0].ToCSharpString());
+
+        void CreateActions(GeneratorExecutionContext context,
+            Dictionary<INamedTypeSymbol, ushort> symbolToCode, string target)
         {
-            var namedTypes = new List<INamedTypeSymbol>();
-            GetAllTypesRecursive(context.Compilation.GlobalNamespace, namedTypes);
-            var messageTypes = namedTypes
-                .Where(x => x.IsUnmanagedType && x.AllInterfaces.Any(y => y.Name == "INetMessage")).ToList();
-            // Build up the source code
-            context.AddSource($"NetCode.gen.cs", $@" // Auto-generated code
-namespace Core;
-
-public enum NetCode : ushort
-{{{string.Join(",", messageTypes.Select(x => $@"
-    {GetFullName(x, '_')}"))}
-}}
-");
-
-            context.AddSource("Server.Actions.gen.cs", $@" // Auto-generated code
-namespace Core;
-
-public partial class Server
-{{
-    void InitializeMessages()
-    {{{string.Join("", messageTypes.Select(x => $@"
-        actions[(ushort) NetCode.{GetFullName(x, '_')}] = (id, data) => On_{GetFullName(x, '_')}(id, new {GetFullName(x)}().Receive(data));"))}
-    }}
-{string.Join("", messageTypes.Select(x => $@"
-    public Action<int, {GetFullName(x)}> On_{GetFullName(x, '_')};"))}
-}}
-");
-
-            var namespaces = new Dictionary<string, List<string>>();
-            namespaces[""] = new List<string>();
-            foreach (var symbol in messageTypes)
+            try
             {
-                var fullname = GetFullName(symbol);
-                var ns = fullname.LastIndexOf('.') <= 0 ? "" : fullname.Substring(0, fullname.LastIndexOf('.'));
-                if (!namespaces.ContainsKey(ns))
-                    namespaces[ns] = new();
-                namespaces[ns].Add(symbol.Name);
-            }
+                bool isServer = target == "Server";
+                context.AddSource($"{target}.Transport.gen.cs", $@" // Auto-generated code
+using System;
 
-            context.AddSource("INetMessage.Serialization.gen.cs", $@" // Auto-generated code
+namespace Core.{target};
+public static class Hooks
+{{
+    [Core.CodeGen.{target}TransportHook]
+    static void Register(Core.{target}.Transport transport)
+    {{{string.Join("", symbolToCode.Keys.Select(x => $@"
+        transport.RegisterDataCallbackType(On_{GetFullName(x, '_')});"))}
+    }}
+{string.Join("", symbolToCode.Keys.Select(x => $@"
+    public static Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}> On_{GetFullName(x, '_')};"))}
+}}
+");
+            }
+            catch (Exception e)
+            {
+                context.AddSource($"{target}.Transport.gen.cs", "/* ERROR DURING CODEGEN\n"+e.Message+"*/");
+            }
+        }
+
+        void CreateSerializers(GeneratorExecutionContext context,
+            Dictionary<INamedTypeSymbol, ushort> symbolToCode)
+        {
+            try
+            {
+                var namespaces = new Dictionary<string, List<INamedTypeSymbol>>();
+                namespaces[""] = new List<INamedTypeSymbol>();
+                foreach (var symbol in symbolToCode.Keys)
+                {
+                    var fullname = GetFullName(symbol);
+                    var ns = fullname.LastIndexOf('.') <= 0 ? "" : fullname.Substring(0, fullname.LastIndexOf('.'));
+                    if (!namespaces.ContainsKey(ns))
+                        namespaces[ns] = new();
+                    namespaces[ns].Add(symbol);
+                }
+
+                context.AddSource("Serialization.gen.cs", $@" // Auto-generated code
+using System;
+using System.Runtime.InteropServices;
 using Core;
+using Core.CodeGen;
 {string.Join("", namespaces[""].Select(t => $@"
-public partial struct {t} : INetMessageComm<{t}>
+[NetCode(0x{symbolToCode[t]:X4})]
+public partial struct {t.Name} : INetMessageComm<{t.Name}>
 {{
     public ArraySegment<byte> ToBytes()
-    {{
-        return new ArraySegment<byte>();
+    {{{MakeSerializeBody(t, symbolToCode[t])}
     }}
     
     public {t} Receive(ArraySegment<byte> data)
@@ -86,15 +95,15 @@ public partial struct {t} : INetMessageComm<{t}>
 }}
 "))}{string.Join("", namespaces.Keys.Where(x => x.Length > 0).Select(x => $@"
 namespace {x}
-{{{ string.Join("", namespaces[x].Select(t => $@"
-    public partial struct {t} : INetMessageComm<{t}>
+{{{string.Join("", namespaces[x].Select(t => $@"
+    [NetCode(0x{symbolToCode[t]:X4})]
+    public partial struct {t.Name} : INetMessageComm<{t.Name}>
     {{
         public ArraySegment<byte> ToBytes()
-        {{
-            return new ArraySegment<byte>();
+        {{{MakeSerializeBody(t, symbolToCode[t])}
         }}
         
-        public {t} Receive(ArraySegment<byte> data)
+        public {t.Name} Receive(ArraySegment<byte> data)
         {{
             return this;
         }}
@@ -102,33 +111,71 @@ namespace {x}
 }}
 "))}
 ");
+            }
+            catch (Exception e)
+            {
+                context.AddSource($"Serialization.gen.cs", "/* ERROR DURING CODEGEN\n"+e.Message+"*/");
+            }
+        }
 
+        string MakeSerializeBody(INamedTypeSymbol baseType, ushort code)
+        {
+            return $@"
+var length = 2;
+var data = new byte[length];
+data[0] = {(code & 0xFF00) >> 8};
+data[1] = {(code & 0x00FF) >> 0};
+return new ArraySegment<byte>(data);";
         }
 
         public void Initialize(GeneratorInitializationContext context)
         {
-            // messageTypes = new();
-            // context.RegisterForSyntaxNotifications(() => new NetMessageFinder(messageTypes));
-            // messageTypes.Add("test");
-        }
-    }
-
-    public class NetMessageFinder : ISyntaxReceiver
-    {
-        private List<string> types;
-
-        public NetMessageFinder(List<string> types) : base()
-        {
-            this.types = types;
+            // This doesnt do anything
         }
 
-        public void OnVisitSyntaxNode(SyntaxNode syntaxNode)
+        public void Execute(GeneratorExecutionContext context)
         {
-            types.Clear();
-            if (syntaxNode is TypeDeclarationSyntax syntax &&
-                (syntax?.BaseList?.Types.Any(x => x.GetText().ToString().Contains("INetMessage")) ?? false))
+            var namedTypes = new List<INamedTypeSymbol>();
+            GetAllTypesRecursive(context.Compilation.GlobalNamespace, namedTypes);
+            var messageTypes = namedTypes
+                .Where(x => x.IsUnmanagedType && x.AllInterfaces.Any(y => y.Name == "INetMessage")).ToList();
+            var typeToCode = new Dictionary<INamedTypeSymbol, ushort>();
+            ushort c = 0;
+            byte baseCode = 0;
+            try
             {
-                types.Add(syntaxNode.ToString());
+                baseCode = GetMessageIdBase(context.Compilation.Assembly);
+            }
+            catch
+            {
+                context.ReportDiagnostic(Diagnostic.Create(new DiagnosticDescriptor(
+                    "CG0001",
+                    "CodeGen Precondition failed",
+                    $"NetIndexedAttribute is not defined in Assembly {context.Compilation.Assembly.Name}",
+                    "",
+                    DiagnosticSeverity.Error,
+                    true), Location.None));
+                return;
+            }
+
+            foreach (var type in messageTypes)
+                typeToCode[type] = (ushort)((ushort)(baseCode << 8) + (ushort)++c);
+
+            try
+            {
+                CreateActions(context, typeToCode, "Client");
+                CreateActions(context, typeToCode, "Server");
+                CreateSerializers(context, typeToCode);
+            }
+            catch (Exception e)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(new DiagnosticDescriptor(
+                    "CG0002",
+                    "CodeGen aborted",
+                    $"Error during CodeGen: {e.StackTrace}",
+                    "",
+                    DiagnosticSeverity.Error,
+                    true), Location.None));
             }
         }
     }

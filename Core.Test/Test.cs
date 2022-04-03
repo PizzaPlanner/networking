@@ -1,9 +1,8 @@
 using Core;
-public partial struct NoNamespace : INetMessage { }
-public struct NotPartial : INetMessage { }
-public partial class AsClass : INetMessage { }
 
-namespace Next
+public partial struct NotInNamespace : INetMessage { }
+
+namespace Tests
 {
     public class Super
     {
@@ -12,14 +11,14 @@ namespace Next
         }
     }
 
-    public partial struct InNamespace : INetMessage
+    public partial struct InNamespace2 : INetMessage
     {
     }
 }
 
-namespace Core
+namespace Tests.Nested
 {
-    public class Super
+    public class SuperClass
     {
         public partial struct InClass : INetMessage
         {
