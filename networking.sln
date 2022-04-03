@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Core", "Core\Core.csproj", "{6FC278E0-FCBF-4B18-A791-F77D05FBC879}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "kcp2k", "kcp2k\kcp2k.csproj", "{E4888E9E-746D-4D0E-A381-29A8FBDFE671}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CoreGenerator", "CoreGenerator\CoreGenerator.csproj", "{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E4888E9E-746D-4D0E-A381-29A8FBDFE671}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E4888E9E-746D-4D0E-A381-29A8FBDFE671}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E4888E9E-746D-4D0E-A381-29A8FBDFE671}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E4888E9E-746D-4D0E-A381-29A8FBDFE671}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6FC278E0-FCBF-4B18-A791-F77D05FBC879}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6FC278E0-FCBF-4B18-A791-F77D05FBC879}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6FC278E0-FCBF-4B18-A791-F77D05FBC879}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6FC278E0-FCBF-4B18-A791-F77D05FBC879}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5AF4DF13-F2F6-4989-B0C0-B2A57E360F85}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
