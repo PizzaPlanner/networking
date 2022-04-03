@@ -18,24 +18,8 @@ public class Transport
 
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            bool foundHook = false;
             foreach (var type in assembly.GetTypes())
             {
-                if (!foundHook)
-                {
-                    var hook = type.GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
-                        .FirstOrDefault(x => (x.GetCustomAttributes(typeof(ClientTransportHookAttribute), false)?.Length > 0));
-                    if (hook != default)
-                    {
-                        hook.Invoke(null, new object?[] { this });
-                        Console.WriteLine(foundHook
-                            ? $"[Client] WARNING: Multiple definitions of ClientTransportHookAttribute in {assembly.GetName().Name}"
-                            : $"[Client] Registered Hooks for {assembly.GetName().Name}");
-                        foundHook = true;
-                        continue;
-                    }
-                }
-
                 if (!typeof(INetMessage).IsAssignableFrom(type) || type.IsInterface)
                     continue;
 
@@ -46,17 +30,29 @@ public class Transport
                 callbackTypes[type] = code.Value;
                 Console.WriteLine($"[Client] Registered Code {code.Value} for {type.Name} in {assembly.GetName().Name}");
             }
+
+            foreach (var type in assembly.GetTypes())
+            {
+                var hook = type.GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
+                    .FirstOrDefault(x => (x.GetCustomAttributes(typeof(ClientTransportHookAttribute), false)?.Length > 0));
+                if (hook != default)
+                {
+                    hook.Invoke(null, new object?[] { this });
+                    Console.WriteLine($"[Client] Registered Hooks for {assembly.GetName().Name} from {type.Name}.{hook.Name}");
+                    break;
+                }
+            }
         }
     }
 
     public bool IsConnected => client.connected;
 
-    public void RegisterDataCallbackType<T>(Action<T> onDataWrapper) where T : unmanaged, INetMessage, INetMessageComm<T>
+    public void RegisterDataCallbackType<T>(Action<ArraySegment<byte>> onDataWrapper) where T : unmanaged, INetMessage, INetMessageComm<T>
     {
         if (!callbackTypes.TryGetValue(typeof(T), out var code) || actions.ContainsKey(code))
             return;
 
-        actions[code] = (data) => onDataWrapper(new T().Receive(data));
+        actions[code] = onDataWrapper;
     }
 
     public Action OnConnected = () => Console.WriteLine($"[Client] Connected");
@@ -74,12 +70,12 @@ public class Transport
     private void OnData(ArraySegment<byte> data, KcpChannel _)
     {
         Console.WriteLine("[Client] Getting Data with Length "+data.Count);
-
-        var header = data[0..1];
+        if (data.Count < 2) return;
+        var header = data[0..2];
         var payload = data[2..];
 
-        ushort code = (ushort)(header[1] << 8);
-        code += (ushort)header[0];
+        ushort code = (ushort)(header[0] << 8);
+        code += (ushort)header[1];
 
         if (actions.TryGetValue(code, out var matcher))
             matcher(payload);

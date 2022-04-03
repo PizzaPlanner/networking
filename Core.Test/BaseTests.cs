@@ -10,7 +10,9 @@ using NUnit.Framework.Constraints;
 
 namespace Core.Test;
 
-public class Tests
+public partial struct TestMessage : INetMessage { }
+
+public class BaseTests
 {
     private const uint INTERVAL = 1;
     private const ushort PORT = 8127;
@@ -46,21 +48,34 @@ public class Tests
         client.Connect("127.0.0.1", PORT, INTERVAL);
         UpdateSeveralTimes();
         Assert.IsTrue(client.IsConnected);
+        Console.WriteLine("--- SetUp done ---");
     }
 
     [TearDown]
     public void TearDown()
     {
+        Console.WriteLine("--- Running TearDown ---");
         client.Disconnect();
         server.Stop();
     }
 
     [Test]
-    public void Test1()
+    public void ClientCanReceiveServerMessage()
     {
         bool gotStuff = false;
-        Client.Hooks.On_NotInNamespace += (_) => gotStuff = true;
-        server.Send(clientId, new NotInNamespace());
+        Server.Hooks.On_Core_Test_TestMessage += (_, _) => gotStuff = true;
+        client.Send(new TestMessage());
+        UpdateSeveralTimes();
+        Assert.IsTrue(gotStuff);
+    }
+
+    [Test]
+    public void ServerCanReceiveClientMessage()
+    {
+        bool gotStuff = false;
+        Client.Hooks.On_Core_Test_TestMessage += (_) => gotStuff = true;
+        server.Send(clientId, new TestMessage());
+        UpdateSeveralTimes();
         UpdateSeveralTimes();
         Assert.IsTrue(gotStuff);
     }

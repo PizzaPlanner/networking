@@ -3,7 +3,6 @@
     <PropertyGroup>
         <TargetFramework>net6.0</TargetFramework>
         <Nullable>enable</Nullable>
-
         <IsPackable>false</IsPackable>
     </PropertyGroup>
 
@@ -27,7 +26,7 @@
         <ProjectReference Include="..\CoreGenerator\CoreGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <!-- Exclude the output of source generators from the compilation -->
         <Compile Remove="$(CompilerGeneratedFilesOutputPath)/**" />
-        <Folder Include="$(CompilerGeneratedFilesOutputPath)/**" />
+        <FileAssociation Include="$(CompilerGeneratedFilesOutputPath)/**" />
     </ItemGroup>
     
 </Project>

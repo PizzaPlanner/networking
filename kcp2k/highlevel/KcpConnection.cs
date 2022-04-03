@@ -527,6 +527,7 @@ namespace kcp2k
 
         void SendReliable(KcpHeader header, ArraySegment<byte> content)
         {
+            Log.Info("LOGGY LOG SENDY SEND");
             // 1 byte header + content needs to fit into send buffer
             if (1 + content.Count <= kcpSendBuffer.Length) // TODO
             {

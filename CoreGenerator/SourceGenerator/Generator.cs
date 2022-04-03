@@ -46,7 +46,7 @@ public static class Hooks
     [Core.CodeGen.{target}TransportHook]
     static void Register(Core.{target}.Transport transport)
     {{{string.Join("", symbolToCode.Keys.Select(x => $@"
-        transport.RegisterDataCallbackType(On_{GetFullName(x, '_')});"))}
+        transport.RegisterDataCallbackType<{GetFullName(x)}>(({(isServer ? "id, " : "")}data) => On_{GetFullName(x, '_')}?.Invoke({(isServer ? "id, " : "")}new global::{GetFullName(x)}().Receive(data)));"))}
     }}
 {string.Join("", symbolToCode.Keys.Select(x => $@"
     public static Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}> On_{GetFullName(x, '_')};"))}
