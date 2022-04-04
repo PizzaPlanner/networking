@@ -43,11 +43,16 @@ public class BaseTests
     {
         server = new Server.Transport(INTERVAL);
         client = new Client.Transport();
+        server.OnConnected += (id) =>
+        {
+            clientId = id;
+            Console.WriteLine("Test: setting clientId to "+clientId);
+        };
         server.Start(PORT);
-        server.OnConnected += (id) => clientId = id;
         client.Connect("127.0.0.1", PORT, INTERVAL);
         UpdateSeveralTimes();
         Assert.IsTrue(client.IsConnected);
+        Assert.NotZero(clientId);
         Console.WriteLine("--- SetUp done ---");
     }
 
@@ -62,6 +67,7 @@ public class BaseTests
     [Test]
     public void ClientCanReceiveServerMessage()
     {
+        Assert.NotZero(clientId);
         bool gotStuff = false;
         Server.Hooks.On_Core_Test_TestMessage += (_, _) => gotStuff = true;
         client.Send(new TestMessage());
@@ -75,7 +81,6 @@ public class BaseTests
         bool gotStuff = false;
         Client.Hooks.On_Core_Test_TestMessage += (_) => gotStuff = true;
         server.Send(clientId, new TestMessage());
-        UpdateSeveralTimes();
         UpdateSeveralTimes();
         Assert.IsTrue(gotStuff);
     }

@@ -14,7 +14,7 @@ public class Transport
     {
         actions = new Dictionary<ushort, Action<int, ArraySegment<byte>>>();
         callbackTypes = new Dictionary<Type, ushort>();
-        server = new KcpServer(OnConnected, OnData, OnDisconnected, true, true, interval);
+        server = new KcpServer(OnConnectedInternal, OnDataInternal, OnDisconnectedInternal, false, true, interval);
 
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
@@ -53,8 +53,11 @@ public class Transport
         actions[code] = onDataWrapper;
     }
 
-    public Action<int> OnConnected = (id) => Console.WriteLine($"[Server] Connected: {id}");
-    public Action<int> OnDisconnected = (id) => Console.WriteLine($"[Server] Disconnected: {id}");
+    void OnConnectedInternal(int id) => OnConnected?.Invoke(id);
+    void OnDisconnectedInternal(int id) => OnDisconnected?.Invoke(id);
+
+    public Action<int> OnConnected;
+    public Action<int> OnDisconnected;
 
     public void Send<T>(int connectionId, T message) where T: unmanaged, INetMessage, INetMessageComm<T>
     {
@@ -66,7 +69,7 @@ public class Transport
     public void Transmit() => server.Tick();
     public void Disconnect(int connectionId) => server.Disconnect(connectionId);
 
-    private void OnData(int connectionId, ArraySegment<byte> data, KcpChannel _)
+    private void OnDataInternal(int connectionId, ArraySegment<byte> data, KcpChannel _)
     {
         Console.WriteLine("[Server] Getting Data with Length "+data.Count);
         if (data.Count < 2) return;
