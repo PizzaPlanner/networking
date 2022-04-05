@@ -44,12 +44,14 @@ namespace Core.{target};
 public static class Hooks
 {{
     [Core.CodeGen.{target}TransportHook]
-    static void Register(Core.{target}.Transport transport)
+    static void RegisterTransport(Core.{target}.Transport transport)
     {{{string.Join("", symbolToCode.Keys.Select(x => $@"
         transport.RegisterDataCallbackType<{GetFullName(x)}>(({(isServer ? "id, " : "")}data) => On_{GetFullName(x, '_')}?.Invoke({(isServer ? "id, " : "")}new global::{GetFullName(x)}().Receive(data)));"))}
     }}
+
 {string.Join("", symbolToCode.Keys.Select(x => $@"
-    public static Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}> On_{GetFullName(x, '_')};"))}
+    public static void Register(Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}> action) => On_{GetFullName(x, '_')} += action;
+    static event Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}>? On_{GetFullName(x, '_')};"))}
 }}
 ");
             }
@@ -77,6 +79,7 @@ public static class Hooks
 
                 context.AddSource("Serialization.gen.cs", $@" // Auto-generated code
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Core;
 using Core.CodeGen;
@@ -84,14 +87,13 @@ using Core.CodeGen;
 [NetCode(0x{symbolToCode[t]:X4})]
 public partial struct {t.Name} : INetMessageComm<{t.Name}>
 {{
-    public ArraySegment<byte> ToBytes()
-    {{{MakeSerializeBody(t, symbolToCode[t])}
-    }}
-    
-    public {t} Receive(ArraySegment<byte> data)
-    {{
-        return this;
-    }}
+        public unsafe ArraySegment<byte> ToBytes(byte[] buffer)
+        {{{MakeSerializeBody(t, symbolToCode[t])}
+        }}
+        
+        public unsafe {t.Name} Receive(byte[] buffer)
+        {{{MakeDeserializeBody(t)}
+        }}
 }}
 "))}{string.Join("", namespaces.Keys.Where(x => x.Length > 0).Select(x => $@"
 namespace {x}
@@ -99,13 +101,12 @@ namespace {x}
     [NetCode(0x{symbolToCode[t]:X4})]
     public partial struct {t.Name} : INetMessageComm<{t.Name}>
     {{
-        public ArraySegment<byte> ToBytes()
+        public unsafe ArraySegment<byte> ToBytes(byte[] buffer)
         {{{MakeSerializeBody(t, symbolToCode[t])}
         }}
         
-        public {t.Name} Receive(ArraySegment<byte> data)
-        {{
-            return this;
+        public unsafe {t.Name} Receive(byte[] buffer)
+        {{{MakeDeserializeBody(t)}
         }}
     }}"))}
 }}
@@ -120,12 +121,36 @@ namespace {x}
 
         string MakeSerializeBody(INamedTypeSymbol baseType, ushort code)
         {
+            var hasMembers = baseType.GetMembers().Any(x => x.Kind == SymbolKind.Field);
+            if (!hasMembers)
+                return $@"
+            fixed (void* bufferPtr = &buffer[0])
+            Unsafe.Write(bufferPtr, 0x{code:X4});
+            return new ArraySegment<byte>(buffer).Slice(0, 2);";
             return $@"
-var length = 2;
-var data = new byte[length];
-data[0] = {(code & 0xFF00) >> 8};
-data[1] = {(code & 0x00FF) >> 0};
-return new ArraySegment<byte>(data);";
+            fixed (void* bufferPtr = &buffer[0])
+            fixed (void* thisPtr = &this)
+            {{
+                var bufferMsgPtr = (void*)((ushort*)bufferPtr + 1);
+                Unsafe.Write(bufferPtr, 0x{code:X4});
+                Unsafe.CopyBlock(bufferMsgPtr, thisPtr, (uint)sizeof({baseType.Name}) + 2);
+            }}
+            return new ArraySegment<byte>(buffer).Slice(0, sizeof({baseType.Name}) + 2);";
+        }
+
+        string MakeDeserializeBody(INamedTypeSymbol baseType)
+        {
+            var hasMembers = baseType.GetMembers().Any(x => x.Kind == SymbolKind.Field);
+            if (!hasMembers)
+                return $@"
+            return default({baseType.Name});";
+            return $@"
+            fixed (void* bufferPtr = &buffer[0])
+            fixed (void* msgPtr = &this)
+            {{
+                Unsafe.CopyBlock(msgPtr, bufferPtr, (uint)sizeof({baseType.Name}));
+            }}
+            return this;";
         }
 
         public void Initialize(GeneratorInitializationContext context)
@@ -138,7 +163,19 @@ return new ArraySegment<byte>(data);";
             var namedTypes = new List<INamedTypeSymbol>();
             GetAllTypesRecursive(context.Compilation.GlobalNamespace, namedTypes);
             var messageTypes = namedTypes
-                .Where(x => x.IsUnmanagedType && x.AllInterfaces.Any(y => y.Name == "INetMessage")).ToList();
+                .Where(x => x.AllInterfaces.Any(y => y.Name == "INetMessage")).ToList();
+            foreach(var type in  messageTypes.Where(x => !x.IsUnmanagedType))
+                context.ReportDiagnostic(Diagnostic.Create(new DiagnosticDescriptor(
+                    "CG0003",
+                    "CodeGen Skipped Type",
+                    $"Skipped generating Code for Type {type.Name} in {context.Compilation.Assembly.Name}, as it is a managed Type",
+                    "",
+                    DiagnosticSeverity.Warning,
+                    true), Location.None));
+
+            messageTypes = messageTypes.Where(x => x.IsUnmanagedType).ToList();
+
+
             var typeToCode = new Dictionary<INamedTypeSymbol, ushort>();
             ushort c = 0;
             byte baseCode = 0;

@@ -6,13 +6,16 @@ namespace Core.Client;
 
 public class Transport
 {
-    private Dictionary<ushort, Action<ArraySegment<byte>>> actions;
+    private Dictionary<ushort, Action<byte[]>> actions;
     private Dictionary<Type, ushort> callbackTypes;
     private KcpClient client;
 
+    private const int MAX_MESSAGE_SIZE = 510;
+    private byte[] buffer = new byte[MAX_MESSAGE_SIZE];
+
     public Transport()
     {
-        actions = new Dictionary<ushort, Action<ArraySegment<byte>>>();
+        actions = new Dictionary<ushort, Action<byte[]>>();
         callbackTypes = new Dictionary<Type, ushort>();
         client = new KcpClient(OnConnectedInternal, OnDataInternal, OnDisconnectedInternal);
 
@@ -47,7 +50,7 @@ public class Transport
 
     public bool IsConnected => client.connected;
 
-    public void RegisterDataCallbackType<T>(Action<ArraySegment<byte>> onDataWrapper) where T : unmanaged, INetMessage, INetMessageComm<T>
+    public void RegisterDataCallbackType<T>(Action<byte[]> onDataWrapper) where T : unmanaged, INetMessage, INetMessageComm<T>
     {
         if (!callbackTypes.TryGetValue(typeof(T), out var code) || actions.ContainsKey(code))
             return;
@@ -58,29 +61,40 @@ public class Transport
     void OnConnectedInternal() => OnConnected?.Invoke();
     void OnDisconnectedInternal() => OnDisconnected?.Invoke();
 
-    public Action OnConnected;
-    public Action OnDisconnected;
+    public Action? OnConnected;
+    public Action? OnDisconnected;
+
+    // For Tests to early out continuous receive
+    public Action? OnData;
 
     public void Send<T>(T message) where T: unmanaged, INetMessage, INetMessageComm<T>
     {
-        client.Send(message.ToBytes(), KcpChannel.Reliable);
+        client.Send(message.ToBytes(buffer), KcpChannel.Reliable);
     }
 
     public void Connect(string host, ushort port, uint interval) => client.Connect(host, port, true, interval);
     public void Transmit() => client.Tick();
     public void Disconnect() => client.Disconnect();
 
+
     private void OnDataInternal(ArraySegment<byte> data, KcpChannel _)
     {
-        Console.WriteLine("[Client] Getting Data with Length "+data.Count);
+        Console.WriteLine($"[Client] Getting Data with Length {data.Count}");
+        OnData?.Invoke();
         if (data.Count < 2) return;
-        var header = data[0..2];
+        var header = data[..2];
         var payload = data[2..];
 
-        ushort code = (ushort)(header[0] << 8);
-        code += (ushort)header[1];
+        ushort code = (ushort)(header[1] << 8);
+        code += (ushort)header[0];
+
 
         if (actions.TryGetValue(code, out var matcher))
-            matcher(payload);
+        {
+            payload.CopyTo(buffer);
+            matcher(buffer);
+        }
+        else
+            Console.WriteLine($"[Client] Got Data with unknown Code {code}");
     }
 }

@@ -1,16 +1,18 @@
 using System;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
 using Core;
 using NUnit.Framework;
-using NUnit.Framework.Constraints;
 
 [assembly: NetIndexed(2)]
 
 namespace Core.Test;
 
 public partial struct TestMessage : INetMessage { }
+
+public partial struct IdMessage : INetMessage
+{
+    public int Id;
+}
 
 public class BaseTests
 {
@@ -22,13 +24,29 @@ public class BaseTests
     private int clientId;
 
     // See: https://github.com/vis2k/kcp2k/blob/master/kcp2k/Assets/Tests/Editor/ClientServerTests.cs
-    void UpdateSeveralTimes()
+    // But do an early out if data is available
+    void ExchangeData()
     {
+        bool gotNewData = false;
+        server.OnData = (_) => gotNewData = true;
+        client.OnData = () => gotNewData = true;
         // update serveral times to avoid flaky tests.
         // => need to update at 120 times for default maxed sized messages
         //    where it requires 120+ fragments.
         // => need to update even more often for 2x default max sized
-        for (int i = 0; i < 500; ++i)
+        for (int i = 0; i < 500 && !gotNewData; ++i)
+        {
+            client.Transmit();
+            server.Transmit();
+            // update 'interval' milliseconds.
+            // the lower the interval, the faster the tests will run.
+            Thread.Sleep((int)INTERVAL);
+        }
+    }
+
+    void WaitForConnect()
+    {
+        for (int i = 0; i < 500 && !client.IsConnected; ++i)
         {
             client.Transmit();
             server.Transmit();
@@ -50,7 +68,7 @@ public class BaseTests
         };
         server.Start(PORT);
         client.Connect("127.0.0.1", PORT, INTERVAL);
-        UpdateSeveralTimes();
+        WaitForConnect();
         Assert.IsTrue(client.IsConnected);
         Assert.NotZero(clientId);
         Console.WriteLine("--- SetUp done ---");
@@ -69,9 +87,9 @@ public class BaseTests
     {
         Assert.NotZero(clientId);
         bool gotStuff = false;
-        Server.Hooks.On_Core_Test_TestMessage += (_, _) => gotStuff = true;
+        Server.Hooks.Register((int _, TestMessage _) => gotStuff = true);
         client.Send(new TestMessage());
-        UpdateSeveralTimes();
+        ExchangeData();
         Assert.IsTrue(gotStuff);
     }
 
@@ -79,9 +97,19 @@ public class BaseTests
     public void ServerCanReceiveClientMessage()
     {
         bool gotStuff = false;
-        Client.Hooks.On_Core_Test_TestMessage += (_) => gotStuff = true;
+        Client.Hooks.Register((TestMessage _) => gotStuff = true);
         server.Send(clientId, new TestMessage());
-        UpdateSeveralTimes();
+        ExchangeData();
         Assert.IsTrue(gotStuff);
+    }
+
+    [Test]
+    public void ClientCanResolvePayloadSimple()
+    {
+        int retreivedId = 0;
+        Client.Hooks.Register((IdMessage msg) => retreivedId = msg.Id);
+        server.Send(clientId, new IdMessage {Id = 25});
+        ExchangeData();
+        Assert.AreEqual(25, retreivedId);
     }
 }

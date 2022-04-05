@@ -19,8 +19,8 @@ namespace Core
 
     public interface INetMessageComm<out T> where T: unmanaged, INetMessage
     {
-        ArraySegment<byte> ToBytes();
-        T Receive(ArraySegment<byte> data);
+        ArraySegment<byte> ToBytes(byte[] buffer);
+        T Receive(byte[] buffer);
     }
 
     [AttributeUsage(AttributeTargets.Assembly)]

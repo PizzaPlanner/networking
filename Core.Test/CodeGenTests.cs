@@ -26,6 +26,13 @@ public class CodeGenTests
     {
         Assert.IsTrue(typeof(INetMessageComm<Tests.Super.InClass>).IsAssignableFrom(typeof(Tests.Super.InClass)));
     }
+
+    // [Test]
+    // public void SkipManagedTypes()
+    // {
+    //     Assert.IsFalse(typeof(INetMessageComm<Tests.Nested.ManagedMember>).IsAssignableFrom(typeof(Tests.Nested.ManagedMember)));
+    //     Assert.IsFalse(typeof(INetMessageComm<Tests.Nested.TypeWithManagedMembers>).IsAssignableFrom(typeof(Tests.Nested.TypeWithManagedMembers)));
+    // }
 }
 
 public partial struct NotInNamespace : INetMessage { }
@@ -53,9 +60,21 @@ namespace Tests.Nested
         }
     }
 
-    public partial struct InNamespace : INetMessage
+    public partial struct InNamespace : INetMessage { }
+
+    public partial struct MessageWithMembers : INetMessage
     {
+        public int Id;
+        // public string Yolo;
+        // public byte[] Arrayo;
     }
+
+    public partial struct TypeWithManagedMembers : INetMessage
+    {
+        public string Yolo;
+    }
+
+    public partial class ManagedMember : INetMessage { }
 
     namespace Test
     {
