@@ -178,13 +178,13 @@ public unsafe class PerformanceTests
     // {
     //     default(MemoryStreamStruct).Receive(new MemoryStreamStruct {Id = i, Long = l, Test = f}.ToBytes());
     // }
-
+    //
     // [Benchmark]
     // public void MemoryStreamWithBufferPerformance()
     // {
     //     default(MemoryStreamWithBuffer).Receive(new MemoryStreamWithBuffer {Id = i, Long = l, Test = f}.ToBytes(writer, stream));
     // }
-
+    //
     // [Benchmark]
     // public void MarshalCopyPerformance()
     // {

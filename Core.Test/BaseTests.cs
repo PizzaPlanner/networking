@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using Core;
+using Core.Client;
+using Core.Server;
 using NUnit.Framework;
 
 [assembly: NetIndexed(2)]
@@ -28,8 +30,16 @@ public class BaseTests
     void ExchangeData()
     {
         bool gotNewData = false;
-        server.OnData = (_) => gotNewData = true;
-        client.OnData = () => gotNewData = true;
+        server.OnData = (id) =>
+        {
+            gotNewData = true;
+            Console.WriteLine($"[Server] Getting Data from {id}");
+        };
+        client.OnData = () =>
+        {
+            gotNewData = true;
+            Console.WriteLine($"[Client] Getting Data from server");
+        };
         // update serveral times to avoid flaky tests.
         // => need to update at 120 times for default maxed sized messages
         //    where it requires 120+ fragments.
@@ -83,31 +93,37 @@ public class BaseTests
     }
 
     [Test]
-    public void ClientCanReceiveServerMessage()
+    public void ServerCanReceiveClientMessage()
     {
         Assert.NotZero(clientId);
         bool gotStuff = false;
-        Server.Hooks.Register((int _, TestMessage _) => gotStuff = true);
+        server.Register((int _, TestMessage _) => gotStuff = true);
         client.Send(new TestMessage());
         ExchangeData();
         Assert.IsTrue(gotStuff);
     }
 
     [Test]
-    public void ServerCanReceiveClientMessage()
+    public void ClientCanReceiveServerMessage()
     {
         bool gotStuff = false;
-        Client.Hooks.Register((TestMessage _) => gotStuff = true);
+        client.Register((TestMessage _) => gotStuff = true);
+
         server.Send(clientId, new TestMessage());
         ExchangeData();
         Assert.IsTrue(gotStuff);
+
+        gotStuff = false;
+        server.Send(clientId, new IdMessage{Id = 5});
+        ExchangeData();
+        Assert.IsFalse(gotStuff);
     }
 
     [Test]
     public void ClientCanResolvePayloadSimple()
     {
         int retreivedId = 0;
-        Client.Hooks.Register((IdMessage msg) => retreivedId = msg.Id);
+        Client.Hooks.Register(client, (IdMessage msg) => retreivedId = msg.Id);
         server.Send(clientId, new IdMessage {Id = 25});
         ExchangeData();
         Assert.AreEqual(25, retreivedId);

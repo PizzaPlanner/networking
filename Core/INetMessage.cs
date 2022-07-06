@@ -1,10 +1,5 @@
 namespace Core.CodeGen
 {
-    [AttributeUsage(AttributeTargets.Method)]
-    public class ServerTransportHookAttribute : Attribute { }
-    [AttributeUsage(AttributeTargets.Method)]
-    public class ClientTransportHookAttribute : Attribute { }
-
     [AttributeUsage(AttributeTargets.Struct)]
     public class NetCodeAttribute : Attribute
     {

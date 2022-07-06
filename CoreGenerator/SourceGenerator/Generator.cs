@@ -1,8 +1,5 @@
-using System.Collections;
-using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 
 namespace CoreGenerator.SourceGenerator
@@ -39,19 +36,30 @@ namespace CoreGenerator.SourceGenerator
                 bool isServer = target == "Server";
                 context.AddSource($"{target}.Transport.gen.cs", $@" // Auto-generated code
 using System;
+using System.Collections.Generic;
 
 namespace Core.{target};
 public static class Hooks
 {{
-    [Core.CodeGen.{target}TransportHook]
+    [Core.{target}.Transport.Hook]
     static void RegisterTransport(Core.{target}.Transport transport)
-    {{{string.Join("", symbolToCode.Keys.Select(x => $@"
-        transport.RegisterDataCallbackType<{GetFullName(x)}>(({(isServer ? "id, " : "")}data) => On_{GetFullName(x, '_')}?.Invoke({(isServer ? "id, " : "")}new global::{GetFullName(x)}().Receive(data)));"))}
+    {{
+        if (events == null)
+            events = new();
+        events[transport] = new Events();
+        var evtHandler = events[transport];
+{string.Join("", symbolToCode.Keys.Select(x => $@"
+        transport.RegisterDataCallbackType<{GetFullName(x)}>(({(isServer ? "id, " : "")}data) => evtHandler.On_{GetFullName(x, '_')}?.Invoke({(isServer ? "id, " : "")}new global::{GetFullName(x)}().Receive(data)));"))}
     }}
 
+    static Dictionary<Core.{target}.Transport, Events> events;
 {string.Join("", symbolToCode.Keys.Select(x => $@"
-    public static void Register(Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}> action) => On_{GetFullName(x, '_')} += action;
-    static event Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}>? On_{GetFullName(x, '_')};"))}
+    public static void Register(this Core.{target}.Transport transport, Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}> action) => events[transport].On_{GetFullName(x, '_')} += action;"))}
+
+    class Events
+    {{{string.Join("", symbolToCode.Keys.Select(x => $@"
+        public Action<{(isServer ? "int, " : "")}global::{GetFullName(x)}>? On_{GetFullName(x, '_')};"))}
+    }}
 }}
 ");
             }

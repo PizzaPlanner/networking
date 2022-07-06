@@ -19,15 +19,19 @@
     </ItemGroup>
 
     <PropertyGroup>
-        <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+        <EmitCompilerGeneratedFiles>false</EmitCompilerGeneratedFiles>
         <CompilerGeneratedFilesOutputPath>Generated</CompilerGeneratedFilesOutputPath>
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\CoreGenerator\CoreGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\CoreGenerator\CoreGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
         <!-- Exclude the output of source generators from the compilation -->
-        <Compile Remove="$(CompilerGeneratedFilesOutputPath)/**" />
-        <FileAssociation Include="$(CompilerGeneratedFilesOutputPath)/**" />
+<!--        <Compile Remove="$(CompilerGeneratedFilesOutputPath)/**" />-->
+<!--        <FileAssociation Include="$(CompilerGeneratedFilesOutputPath)/**" />-->
     </ItemGroup>
+
+<!--    <ItemGroup>-->
+<!--      <Folder Include="Generated\CoreGenerator\CoreGenerator.SourceGenerator.NetSourceGenerator" />-->
+<!--    </ItemGroup>-->
     
 </Project>

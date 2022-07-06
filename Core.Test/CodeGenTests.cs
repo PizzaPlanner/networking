@@ -21,17 +21,10 @@ public class CodeGenTests
         Assert.IsTrue(typeof(INetMessageComm<Tests.Nested.InNamespace>).IsAssignableFrom(typeof(Tests.Nested.InNamespace)));
     }
 
-    [Test]
-    public void NestedInClass()
-    {
-        Assert.IsTrue(typeof(INetMessageComm<Tests.Super.InClass>).IsAssignableFrom(typeof(Tests.Super.InClass)));
-    }
-
     // [Test]
-    // public void SkipManagedTypes()
+    // public void NestedInClass()
     // {
-    //     Assert.IsFalse(typeof(INetMessageComm<Tests.Nested.ManagedMember>).IsAssignableFrom(typeof(Tests.Nested.ManagedMember)));
-    //     Assert.IsFalse(typeof(INetMessageComm<Tests.Nested.TypeWithManagedMembers>).IsAssignableFrom(typeof(Tests.Nested.TypeWithManagedMembers)));
+    //     Assert.IsTrue(typeof(INetMessageComm<Tests.Super.InClass>).IsAssignableFrom(typeof(Tests.Super.InClass)));
     // }
 }
 
